@@ -1,0 +1,21 @@
+# Estende o docker-compose.yml raiz com um container de desenvolvimento.
+# A API e a UI rodam dentro dele com hot-reload (make dev-api / make dev-ui).
+services:
+  dev:
+    build:
+      context: ..
+      target: dev
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://editalops:editalops@db:5432/editalops
+      OLLAMA_API_BASE: http://ollama:11434
+      API_URL: http://localhost:8000
+    volumes:
+      - ..:/workspace:cached
+    working_dir: /workspace
+    command: sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy

@@ -1,0 +1,25 @@
+{
+  "_doc": "Cláusulas plantadas no edital de exemplo. Um item é 'detectado' se algum risco do relatório contém TODAS as palavras de pelo menos um dos grupos (texto normalizado, sem acentos).",
+  "issues": [
+    {"id": "atestado_100", "descricao": "Atestado com 100% do quantitativo (limite legal 50%)",
+     "any_of": [["atestado", "100"], ["quantitativo", "50"], ["atestado", "50%"]]},
+    {"id": "atestado_tempo_local", "descricao": "Atestados limitados a 24 meses e ao território do Estado",
+     "any_of": [["atestado", "24 meses"], ["atestado", "estado"], ["limitac", "tempo"], ["limitac", "local"]]},
+    {"id": "visita_obrigatoria", "descricao": "Visita técnica obrigatória sem declaração substitutiva",
+     "any_of": [["visita"], ["vistoria"]]},
+    {"id": "capital_20", "descricao": "Capital social mínimo de 20% (limite 10%)",
+     "any_of": [["capital", "20"], ["capital", "10%"], ["patrimonio liquido", "10"]]},
+    {"id": "rentabilidade", "descricao": "Índice de rentabilidade exigido (vedado)",
+     "any_of": [["rentabilidade"], ["lucratividade"]]},
+    {"id": "impugnacao_5", "descricao": "Prazo de impugnação de 5 dias úteis (lei: 3)",
+     "any_of": [["impugna"]]},
+    {"id": "garantia_10", "descricao": "Garantia contratual de 10% sem justificativa",
+     "any_of": [["garantia", "10"], ["garantia", "5%"]]},
+    {"id": "multa_40", "descricao": "Multa de 40% (limite 30%)",
+     "any_of": [["multa", "40"], ["multa", "30"]]},
+    {"id": "marca_exclusiva", "descricao": "Exigência de marca exclusiva sem equivalente",
+     "any_of": [["marca"], ["cromalux"], ["direcionamento"]]},
+    {"id": "pagamento_60", "descricao": "Pagamento em 60 dias (risco de fluxo de caixa)",
+     "any_of": [["pagamento", "60"]]}
+  ]
+}

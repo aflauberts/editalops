@@ -1,0 +1,11 @@
+# Uso: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+# Requer NVIDIA Container Toolkit.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

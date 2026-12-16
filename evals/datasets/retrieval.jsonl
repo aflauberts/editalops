@@ -1,0 +1,12 @@
+{"question": "Qual o quantitativo mínimo exigido nos atestados de capacidade técnica?", "expected": "152.000 m²"}
+{"question": "Existe exigência de vistoria ao local antes da proposta?", "expected": "Visita técnica obrigatória"}
+{"question": "Qual o capital mínimo exigido do licitante?", "expected": "capital social mínimo integralizado"}
+{"question": "Há algum índice de lucratividade cobrado na habilitação?", "expected": "rentabilidade sobre o patrimônio líquido"}
+{"question": "Até quando posso impugnar o edital?", "expected": "dias úteis** antes da data da sessão"}
+{"question": "Qual o percentual da caução de execução do contrato?", "expected": "garantia de execução contratual"}
+{"question": "Qual a penalidade se a empresa não executar o contrato?", "expected": "inexecução total"}
+{"question": "O edital obriga o uso de algum fabricante específico?", "expected": "Cromalux"}
+{"question": "Em quantos dias a prefeitura paga a fatura?", "expected": "60 (sessenta) dias"}
+{"question": "Empresas podem se juntar para participar?", "expected": "consórcio"}
+{"question": "Qual o limite legal da multa contratual?", "expected": "nem superior a 30%"}
+{"question": "Qual o tempo de atendimento para chamados emergenciais?", "expected": "4 (quatro) horas"}
