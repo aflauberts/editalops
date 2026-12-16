@@ -105,7 +105,7 @@ Diagramas detalhados (ingestão, sequência do worker, busca híbrida, modelo de
 ### Opção 1: Docker Compose (recomendado)
 
 ```bash
-git clone https://github.com/<seu-usuario>/editalops.git
+git clone https://github.com/aflauberts/editalops.git
 cd editalops
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
 
