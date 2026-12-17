@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+import psycopg
 from pgvector.psycopg import register_vector
 from psycopg import Connection
 from psycopg.rows import dict_row
@@ -17,6 +18,13 @@ from editalops.config import get_settings
 
 
 def _configure(conn: Connection) -> None:
+    # A extensão precisa existir antes de registrar o tipo `vector` na conexão;
+    # sem isso, um banco novo (sem o init.sql do compose) nunca conectaria.
+    if not conn.execute("SELECT 1 FROM pg_type WHERE typname = 'vector'").fetchone():
+        try:
+            conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        except psycopg.errors.UniqueViolation:
+            pass  # outra conexão do pool criou ao mesmo tempo
     register_vector(conn)
 
 
@@ -27,7 +35,7 @@ def get_pool() -> ConnectionPool:
         settings.database_url,
         min_size=1,
         max_size=10,
-        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
+        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": None},
         configure=_configure,
         open=True,
     )
@@ -106,6 +114,28 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS llm_calls_analysis_idx ON llm_calls (analysis_id);
+
+-- Perfil estruturado da empresa (linha única). Vai inteiro no system prompt:
+-- pequeno, sempre relevante e cacheável — não precisa de RAG.
+CREATE TABLE IF NOT EXISTS company_profile (
+    id          INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    data        JSONB NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Memória de longo prazo: decisões do usuário sobre riscos ("ignorar para nós" / "relevante").
+-- Recuperada por similaridade nas próximas análises.
+CREATE TABLE IF NOT EXISTS feedback_memory (
+    id           BIGSERIAL PRIMARY KEY,
+    analysis_id  TEXT,
+    area         TEXT,
+    risk_title   TEXT NOT NULL,
+    decision     TEXT NOT NULL CHECK (decision IN ('relevante', 'ignorar')),
+    comment      TEXT,
+    embedding    vector({dim}) NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS feedback_memory_hnsw ON feedback_memory USING hnsw (embedding vector_cosine_ops);
 """
 
 

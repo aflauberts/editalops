@@ -36,15 +36,18 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    S((START)) --> PL["Planner<br/>modelo small"]
+    S((START)) --> TR{"Triage<br/>regras objetivas + modelo small"}
+    TR -->|"fora do perfil (e sem force)"| DS["Discard<br/>relatório curto"] --> E
+    TR -->|aderente| PL["Planner<br/>modelo small"]
     PL -.->|lookup| SC[("Cache semântico")]
     PL -->|"Send × N (fan-out)"| W["Worker<br/>uma instância por tarefa, em paralelo"]
     W --> RD["Reducer<br/>determinístico, 0 tokens"]
     RD --> RP{"Replanner<br/>há lacunas e iteração < máx?"}
+    FB[("feedback_memory")] -.->|apply_preferences| RD
     RP -->|"sim: Send × M follow-ups"| W
     RP -->|não| FN["Finalizer<br/>modelo large, contexto compacto"]
     FN --> E((END))
-    CK[("Checkpointer Postgres")] -.- PL & W & RD & RP & FN
+    CK[("Checkpointer Postgres")] -.- TR & PL & W & RD & RP & FN
 ```
 
 Cada transição é salva como checkpoint (`thread_id = analysis_id`). Se o processo cair,
@@ -61,16 +64,17 @@ sequenceDiagram
     participant R as Busca híbrida
     participant L as LLM large
     G->>W: Send(task, profile)
-    W->>C: lookup(scope=worker:doc:area, emb(objetivo))
+    W->>C: lookup(scope=worker:doc:area:versão_empresa, emb(objetivo))
     alt similaridade >= 0.93
         C-->>W: TaskResult em cache (0 tokens)
     else miss
         W->>R: multi-query (consultas do plano) no edital
         W->>R: objetivo na legislação (top 3)
+        W->>R: consultas nos documentos da empresa (top 4)
         R-->>W: chunks fundidos por RRF
-        W->>W: fit_to_budget (75% edital / 25% lei)
-        W->>L: system estável (guia + perfil) + user (tarefa + trechos)
-        L-->>W: JSON TaskResult (validado por Pydantic, 1 retry de autocorreção)
+        W->>W: fit_to_budget (60% edital / 20% lei / 20% empresa)
+        W->>L: system estável (guia + perfil edital + perfil empresa + preferências) + user (tarefa + trechos)
+        L-->>W: JSON TaskResult com riscos + atendimento (gap analysis), validado por Pydantic
         W->>C: store(resultado)
     end
     W-->>G: results += [TaskResult]
@@ -88,13 +92,35 @@ flowchart LR
     F --> K["top-k"]
 ```
 
-## 6. Modelo de dados
+## 6. Personalização: três memórias, três lugares
+
+```mermaid
+flowchart LR
+    subgraph Fixa["Sempre no prompt"]
+        P[("company_profile<br/>perfil estruturado")]
+    end
+    subgraph RAG["Recuperada por tarefa"]
+        D[("chunks · coleção empresa<br/>atestados, balanço, certidões")]
+    end
+    subgraph Aprendida["Aprendida com o uso"]
+        F[("feedback_memory<br/>👍 / 🙈 nos riscos")]
+    end
+    P -->|system prompt| W[Workers]
+    P -->|hard_checks + LLM| T[Triage]
+    D -->|busca híbrida| W
+    F -->|similaridade ≥ 0,85| R[Reducer]
+    W -->|"atendimento: valor_exigido / valor_empresa"| R
+    R -->|"código compara números"| G["Gap analysis ✅ ❌"]
+```
+
+## 7. Modelo de dados
 
 ```mermaid
 erDiagram
     documents ||--o{ chunks : contem
     documents ||--o{ analyses : analisado_em
     analyses ||--o{ llm_calls : registra
+    analyses ||--o{ feedback_memory : origina
     documents {
         bigint id PK
         text title
@@ -128,6 +154,20 @@ erDiagram
         text status
         text progress
         jsonb report
+    }
+    company_profile {
+        int id PK
+        jsonb data
+        timestamptz updated_at
+    }
+    feedback_memory {
+        bigint id PK
+        text analysis_id
+        text area
+        text risk_title
+        text decision
+        text comment
+        vector embedding
     }
     llm_calls {
         bigint id PK

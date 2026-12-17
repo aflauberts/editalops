@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     max_replan_iterations: int = 1
     max_followup_tasks: int = 3
 
+    # Personalização
+    triage_enabled: bool = True
+    triage_min_score: int = 50          # aderência mínima (0–100) para seguir com a análise completa
+    feedback_threshold: float = 0.85    # similaridade para aplicar uma decisão anterior a um risco
+
     # Observabilidade
     langfuse_enabled: bool = False
 

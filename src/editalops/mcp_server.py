@@ -10,7 +10,7 @@ import json
 
 from mcp.server.fastmcp import FastMCP
 
-from editalops import exporters, services
+from editalops import company, exporters, services
 from editalops.rag.search import search
 
 mcp = FastMCP("editalops")
@@ -66,6 +66,22 @@ def exportar_relatorio_csv(analysis_id: str) -> str:
     if not a or not a.get("report"):
         return "Análise não encontrada ou não concluída."
     return exporters.report_to_csv(a["report"])
+
+
+@mcp.tool()
+def ver_perfil_empresa() -> str:
+    """Mostra o perfil cadastrado da empresa licitante (área, regiões, porte, capital, índices, preferências)."""
+    profile = company.get_profile()
+    return profile.model_dump_json() if profile else "Perfil não cadastrado."
+
+
+@mcp.tool()
+def registrar_feedback(titulo_risco: str, decisao: str, comentario: str | None = None) -> str:
+    """Ensina uma preferência: decisao='ignorar' tira riscos parecidos das próximas análises;
+    decisao='relevante' os marca como confirmados."""
+    if decisao not in ("ignorar", "relevante"):
+        return "decisao deve ser 'ignorar' ou 'relevante'"
+    return f"feedback #{company.add_feedback(titulo_risco, decisao, comment=comentario)} registrado"
 
 
 if __name__ == "__main__":

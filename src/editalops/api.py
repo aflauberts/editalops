@@ -11,7 +11,7 @@ from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from editalops import exporters, services
+from editalops import company, exporters, services
 from editalops.db import init_schema
 from editalops.rag import ingest
 from editalops.rag.search import search
@@ -41,7 +41,7 @@ def health():
 async def upload_document(
     background: BackgroundTasks,
     file: UploadFile,
-    collection: Literal["edital", "legislacao"] = Form("edital"),
+    collection: Literal["edital", "legislacao", "empresa"] = Form("edital"),
     title: str | None = Form(None),
 ):
     raw = await file.read()
@@ -73,6 +73,7 @@ def documents(collection: str | None = None):
 class AnalysisRequest(BaseModel):
     document_id: int
     use_cache: bool = True
+    force: bool = False  # analisa mesmo se a triagem reprovar o edital
 
 
 @app.post("/analyses", status_code=202)
@@ -81,7 +82,7 @@ def start_analysis(req: AnalysisRequest, background: BackgroundTasks):
         analysis_id = services.create_analysis(req.document_id)
     except ValueError as err:
         raise HTTPException(409, str(err)) from err
-    background.add_task(_safe_run, analysis_id, req.document_id, req.use_cache)
+    background.add_task(_safe_run, analysis_id, req.document_id, req.use_cache, False, req.force)
     return {"analysis_id": analysis_id, "status": "queued"}
 
 
@@ -90,13 +91,14 @@ def resume_analysis(analysis_id: str, background: BackgroundTasks):
     """Retoma uma análise interrompida a partir do último checkpoint (execução durável)."""
     if not services.get_analysis(analysis_id):
         raise HTTPException(404, "análise não encontrada")
-    background.add_task(_safe_run, analysis_id, None, True, True)
+    background.add_task(_safe_run, analysis_id, None, True, True, False)
     return {"analysis_id": analysis_id, "status": "resuming"}
 
 
-def _safe_run(analysis_id: str, document_id: int | None, use_cache: bool, resume: bool = False):
+def _safe_run(analysis_id: str, document_id: int | None, use_cache: bool, resume: bool = False,
+              force: bool = False):
     try:
-        services.run_analysis(analysis_id, document_id, use_cache, resume)
+        services.run_analysis(analysis_id, document_id, use_cache, resume, force)
     except Exception:
         pass  # erro já registrado em analyses.error
 
@@ -127,6 +129,48 @@ def export_ics(analysis_id: str):
 @app.get("/analyses/{analysis_id}/relatorio.csv", response_class=PlainTextResponse)
 def export_csv(analysis_id: str):
     return PlainTextResponse(exporters.report_to_csv(_report(analysis_id)), media_type="text/csv")
+
+
+# ------------------------------------------------------------------ empresa (personalização)
+
+@app.get("/company/profile")
+def get_company_profile():
+    profile = company.get_profile()
+    if profile is None:
+        raise HTTPException(404, "perfil não cadastrado")
+    return profile
+
+
+@app.put("/company/profile")
+def put_company_profile(profile: company.CompanyProfile):
+    """Cria ou atualiza o perfil. Muda a 'versão da empresa' → o cache de análises antigas deixa de valer."""
+    company.save_profile(profile)
+    return profile
+
+
+class FeedbackRequest(BaseModel):
+    risk_title: str
+    decision: Literal["relevante", "ignorar"]
+    area: str | None = None
+    comment: str | None = None
+    analysis_id: str | None = None
+
+
+@app.post("/feedback", status_code=201)
+def add_feedback(req: FeedbackRequest):
+    """Memória de longo prazo: a decisão vale para riscos parecidos nas próximas análises."""
+    fid = company.add_feedback(req.risk_title, req.decision, req.area, req.comment, req.analysis_id)
+    return {"id": fid}
+
+
+@app.get("/feedback")
+def list_feedback():
+    return company.list_feedback()
+
+
+@app.delete("/feedback/{feedback_id}", status_code=204)
+def delete_feedback(feedback_id: int):
+    company.delete_feedback(feedback_id)
 
 
 # ------------------------------------------------------------------ busca e Q&A

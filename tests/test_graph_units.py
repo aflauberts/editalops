@@ -9,8 +9,9 @@ from editalops.llm import parse_json_model
 def test_graph_compiles_with_expected_topology():
     graph = build_graph().get_graph()
     names = set(graph.nodes)
-    assert {"planner", "worker", "reducer", "replanner", "finalizer"} <= names
+    assert {"triage", "discard", "planner", "worker", "reducer", "replanner", "finalizer"} <= names
     edges = {(e.source, e.target) for e in graph.edges}
+    assert ("__start__", "triage") in edges
     assert ("worker", "reducer") in edges
     assert ("reducer", "replanner") in edges
 

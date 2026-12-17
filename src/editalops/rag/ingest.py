@@ -45,8 +45,11 @@ def read_document(path: Path) -> str:
 
 
 def _profile(text: str, collection: str, title: str) -> DocumentProfile:
-    if collection != "edital":
+    if collection == "legislacao":
         return DocumentProfile(resumo=f"{title}: base de conhecimento legal de referência.")
+    if collection == "empresa":
+        return DocumentProfile(resumo=f"{title}: documento da própria empresa licitante (atestados, "
+                                      "balanços, certidões), usado na gap analysis.")
     head = text[:8000]  # economia: metadados e resumo saem do início do edital
     return structured(
         Trace("ingest:profile"),

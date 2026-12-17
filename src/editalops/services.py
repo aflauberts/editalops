@@ -9,6 +9,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
+from editalops.company import get_profile, profile_prompt
 from editalops.config import get_settings
 from editalops.db import get_pool
 from editalops.llm import Trace, chat, embed_one, record_call
@@ -41,11 +42,12 @@ def create_analysis(document_id: int) -> str:
 
 
 def run_analysis(analysis_id: str, document_id: int | None = None, use_cache: bool = True,
-                 resume: bool = False) -> dict:
+                 resume: bool = False, force: bool = False) -> dict:
     """Executa (ou retoma) o grafo. thread_id = analysis_id → checkpoints no Postgres."""
     config = {"configurable": {"thread_id": analysis_id}, "max_concurrency": 6}
     graph_input = None if resume else {
-        "analysis_id": analysis_id, "document_id": document_id, "use_cache": use_cache, "results": [],
+        "analysis_id": analysis_id, "document_id": document_id, "use_cache": use_cache, "force": force,
+        "results": [],
     }
     try:
         final = get_graph().invoke(graph_input, config)
@@ -121,6 +123,7 @@ def ask(question: str, document_id: int | None = None, use_cache: bool = True) -
 
     hits = search(question, document_id=document_id, collection="edital" if document_id else None)
     hits += search(question, top_k=3, collection="legislacao")
+    hits += search(question, top_k=3, collection="empresa")  # "eu atendo a ...?" precisa dos docs da empresa
     ctx = fit_to_budget(hits, settings.worker_context_budget)
     if not ctx:
         return {"answer": "Não encontrei trechos relevantes nos documentos ingeridos.", "sources": [],
@@ -131,8 +134,9 @@ def ask(question: str, document_id: int | None = None, use_cache: bool = True) -
         settings.model_large,
         [
             {"role": "system", "content": (
-                "Responda em português, com base SOMENTE nos trechos. Cite como [C<id>]. "
-                "Se a resposta não estiver nos trechos, diga que não encontrou.")},
+                "Responda em português, com base SOMENTE nos trechos e no perfil da empresa. Cite como [C<id>]. "
+                "Se a resposta não estiver nos trechos, diga que não encontrou.\n"
+                f"Perfil da empresa: {profile_prompt(get_profile())}")},
             {"role": "user", "content": f"<trechos>\n{format_context(ctx)}\n</trechos>\n\nPergunta: {question}"},
         ],
         max_tokens=500,

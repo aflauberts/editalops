@@ -1,0 +1,35 @@
+# Perfil da empresa licitante — FICTÍCIO, para demonstração.
+# Carregado por `editalops seed` (ou `editalops perfil data/seed/empresa/perfil.yaml`).
+# Também editável na UI, aba "🏢 Minha empresa".
+
+razao_social: Horizonte Manutenção Predial Ltda (empresa fictícia)
+porte: EPP
+areas_atuacao:
+  - manutenção predial preventiva e corretiva
+  - pequenas reformas e pintura
+  - instalações elétricas e hidráulicas prediais
+cnaes:
+  - "8111-7/00"   # serviços combinados para apoio a edifícios
+  - "4321-5/00"   # instalação e manutenção elétrica
+  - "4322-3/01"   # instalações hidráulicas, sanitárias e de gás
+regioes_atendidas:
+  - Vila Esperança do Sul e municípios vizinhos (raio de 150 km)
+modalidades_interesse:
+  - pregão eletrônico
+  - concorrência
+valor_min: 300000
+valor_max: 6000000
+capital_social: 600000
+patrimonio_liquido: 750000
+indices:
+  liquidez_geral: 1.4
+  solvencia_geral: 1.9
+  liquidez_corrente: 1.2
+  rentabilidade_pl: 0.09
+equipe:
+  engenheiros: 2
+  tecnicos: 25
+preferencias:
+  - Pagamento acima de 30 dias exige margem financeira no preço; sinalizar, mas não é impeditivo.
+  - Garantia contratual acima de 5% só com seguro-garantia; avaliar custo antes de participar.
+  - Sempre realizamos visita técnica quando prevista; não tratar a visita em si como risco, apenas a falta de alternativa por declaração.

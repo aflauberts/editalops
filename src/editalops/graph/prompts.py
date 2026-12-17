@@ -32,12 +32,30 @@ PLANNER_SYSTEM = (
 )
 
 
-def planner_user(profile: dict) -> str:
-    return f"Perfil do edital:\n{profile}\n\nGere o plano."
+def planner_user(profile: str, company: str) -> str:
+    return (
+        f"Perfil do edital:\n{profile}\n\n"
+        f"Perfil da empresa licitante (priorize o que pode impedi-la de participar):\n{company}\n\nGere o plano."
+    )
 
 
-def worker_system(profile: dict) -> str:
+TRIAGE_SYSTEM = (
+    "Você faz a TRIAGEM de editais para uma empresa licitante: decide se o edital tem aderência ao "
+    "perfil (área de atuação, região, porte, modalidade, faixa de valor) e merece uma análise completa. "
+    "Seja objetivo; não analise cláusulas em detalhe."
+)
+
+
+def triage_user(edital: str, company: str, hard_problems: list[str]) -> str:
+    blocks = f"<edital>\n{edital}\n</edital>\n<empresa>\n{company}\n</empresa>"
+    if hard_problems:
+        blocks += "\n<bloqueios_objetivos>\n" + "\n".join(hard_problems) + "\n</bloqueios_objetivos>"
+    return blocks + "\nAvalie a aderência."
+
+
+def worker_system(profile: str, company: str, preferences: list[str] | None = None) -> str:
     # Estável para todos os workers da mesma análise → prefixo cacheável.
+    prefs = "\n".join(f"- {p}" for p in (preferences or [])) or "- (nenhuma)"
     return (
         "Você é um WORKER especialista em licitações públicas (Lei 14.133/2021), "
         "analisando um edital do ponto de vista de uma empresa licitante.\n"
@@ -46,24 +64,32 @@ def worker_system(profile: dict) -> str:
         "2. Riscos = cláusulas que restringem competição, contrariam a lei, ou geram exposição financeira/operacional.\n"
         "3. Compare valores do edital com os limites legais abaixo e aponte divergências com o artigo.\n"
         "4. Se algo necessário não estiver nos trechos, registre em 'lacunas' (no máximo 2). Não invente.\n"
-        "5. Seja conciso: resumo em até 2 frases; no máximo 6 itens por lista.\n\n"
+        "5. Seja conciso: resumo em até 2 frases; no máximo 6 itens por lista.\n"
+        "6. GAP ANALYSIS: para cada exigência relevante, preencha 'atendimento' comparando com o perfil "
+        "e os <documentos_da_empresa>. Extraia valor_exigido e valor_empresa como números (ex.: 152000 para "
+        "152.000 m²; 0.15 para 15%). Se a exigência for ilegal, diga na 'acao' que cabe impugnação.\n"
+        "7. Respeite as preferências aprendidas: não aponte como risco o que a empresa pediu para desconsiderar.\n\n"
         f"{GUIA_LEI_14133}\n"
-        f"Perfil do edital analisado:\n{profile}"
+        f"Perfil do edital analisado:\n{profile}\n\n"
+        f"Perfil da empresa licitante:\n{company}\n\n"
+        f"Preferências aprendidas com o usuário:\n{prefs}"
     )
 
 
-def worker_user(task: dict, edital_ctx: str, lei_ctx: str) -> str:
+def worker_user(task: dict, edital_ctx: str, lei_ctx: str, empresa_ctx: str = "") -> str:
     return (
         f"TAREFA {task['id']} — área: {task['area']}\n"
         f"Objetivo: {task['objetivo']}\n\n"
         f"<trechos_do_edital>\n{edital_ctx or '(nenhum trecho encontrado)'}\n</trechos_do_edital>\n\n"
-        f"<trechos_da_lei>\n{lei_ctx or '(nenhum)'}\n</trechos_da_lei>"
+        f"<trechos_da_lei>\n{lei_ctx or '(nenhum)'}\n</trechos_da_lei>\n\n"
+        f"<documentos_da_empresa>\n{empresa_ctx or '(nenhum documento da empresa encontrado)'}\n</documentos_da_empresa>"
     )
 
 
 FINALIZER_SYSTEM = (
     "Você escreve o resumo executivo de uma análise de edital para a diretoria de uma empresa licitante. "
     "Português claro, sem jargão desnecessário, no máximo 180 palavras. Estrutura: "
-    "1) o que é a licitação; 2) vale a pena participar e com quais cuidados; 3) os 3 riscos mais graves; "
+    "1) o que é a licitação e a aderência ao perfil da empresa; 2) a empresa está apta? cite as exigências "
+    "que ela NÃO atende e se alguma delas é ilegal (impugnável); 3) os 3 riscos mais graves; "
     "4) próximos passos com prazos."
 )

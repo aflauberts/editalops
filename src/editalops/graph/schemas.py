@@ -93,6 +93,14 @@ class Plan(BaseModel):
     tasks: list[Task] = Field(description="Entre 4 e 9 tarefas, sem sobreposição")
 
 
+# ------------------------------ Triagem ------------------------------
+
+class Triage(BaseModel):
+    score: int = Field(description="Aderência do edital ao perfil da empresa, 0 a 100")
+    aderente: bool = Field(description="Vale a análise completa?")
+    motivos: list[str] = Field(default_factory=list, description="Até 4 motivos curtos")
+
+
 # ------------------------------ Worker ------------------------------
 
 class Requisito(BaseModel):
@@ -128,6 +136,27 @@ class Prazo(BaseModel):
     descricao: str | None = Field(default=None, description="Regra do prazo, ex.: 3 dias úteis antes da sessão")
 
 
+STATUS_ATENDIMENTO = ["atende", "parcial", "nao_atende", "sem_informacao"]
+
+
+class Atendimento(BaseModel):
+    """Gap analysis: a empresa atende a esta exigência do edital?
+    O LLM extrai os números; quando ambos existem, o código decide (ver nodes.apply_gap_rules)."""
+
+    requisito: str
+    status: str = Field(default="sem_informacao", description="atende | parcial | nao_atende | sem_informacao")
+    valor_exigido: float | None = Field(default=None, description="Número exigido pelo edital, se houver")
+    valor_empresa: float | None = Field(default=None, description="Número que a empresa possui, se houver")
+    unidade: str | None = Field(default=None, description="Ex.: m², R$, índice, meses")
+    evidencia: str | None = Field(default=None, description="Documento da empresa que comprova, ex.: C52")
+    acao: str | None = Field(default=None, description="O que fazer: providenciar, renovar, impugnar...")
+
+    @field_validator("status")
+    @classmethod
+    def _status(cls, v: str) -> str:
+        return _norm(v.replace(" ", "_") if v else v, STATUS_ATENDIMENTO, "sem_informacao")
+
+
 class TaskResult(BaseModel):
     task_id: str = ""
     area: str = ""
@@ -135,6 +164,9 @@ class TaskResult(BaseModel):
     requisitos: list[Requisito] = Field(default_factory=list)
     riscos: list[Risco] = Field(default_factory=list)
     prazos: list[Prazo] = Field(default_factory=list)
+    atendimento: list[Atendimento] = Field(
+        default_factory=list, description="A empresa atende às exigências desta área? (no máximo 6)"
+    )
     lacunas: list[str] = Field(
         default_factory=list,
         description="Informações necessárias que NÃO estavam no contexto (no máximo 2)",

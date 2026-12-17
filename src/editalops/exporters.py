@@ -55,6 +55,11 @@ def report_to_csv(report: dict) -> str:
     for r in report.get("riscos", []):
         w.writerow(["risco", r.get("area"), r.get("titulo"), r.get("descricao"), r.get("severidade"),
                     r.get("probabilidade"), r.get("fundamento_legal"), r.get("recomendacao")])
+    for g in report.get("gap_analysis", []):
+        detalhe = g.get("evidencia") or ""
+        if g.get("valor_exigido") is not None:
+            detalhe = f"exigido {g['valor_exigido']} / empresa {g.get('valor_empresa')} {g.get('unidade') or ''}".strip()
+        w.writerow(["gap", g.get("area"), g.get("requisito"), detalhe, g.get("status"), "", "", g.get("acao")])
     for c in report.get("checklist", []):
         w.writerow(["requisito", c.get("area"), c.get("descricao"), c.get("documento"), "", "", "", ""])
     for p in report.get("prazos", []):

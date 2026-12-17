@@ -11,13 +11,28 @@ SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
 
 
 def _cmd_seed(_args) -> None:
+    from editalops import company
     from editalops.rag.ingest import ingest_file
 
-    for sub, collection in (("legislacao", "legislacao"), ("editais", "edital")):
+    perfil = SEED_DIR / "empresa" / "perfil.yaml"
+    if perfil.exists():
+        company.save_profile(company.load_yaml(perfil))
+        print(f"✔ perfil da empresa carregado de {perfil.name}")
+    for sub, collection in (("legislacao", "legislacao"), ("empresa/documentos", "empresa"), ("editais", "edital")):
         for path in sorted((SEED_DIR / sub).glob("*")):
             if path.suffix.lower() in (".md", ".txt", ".pdf"):
                 doc_id = ingest_file(path, collection=collection)
                 print(f"✔ {collection:<10} #{doc_id}  {path.name}")
+
+
+def _cmd_perfil(args) -> None:
+    from editalops import company
+
+    if args.arquivo:
+        company.save_profile(company.load_yaml(Path(args.arquivo)))
+        print("✔ perfil atualizado")
+    profile = company.get_profile()
+    print(profile.model_dump_json(indent=2) if profile else "perfil não cadastrado")
 
 
 def _cmd_ingest(args) -> None:
@@ -38,8 +53,18 @@ def _cmd_analyze(args) -> None:
         doc_id = editais[0]["id"]
     aid = services.create_analysis(doc_id)
     print(f"análise {aid} no documento #{doc_id}...")
-    report = services.run_analysis(aid, doc_id, use_cache=not args.no_cache)
+    report = services.run_analysis(aid, doc_id, use_cache=not args.no_cache, force=args.force)
+    ad = report.get("aderencia") or {}
+    print(f"\n=== ADERÊNCIA ({ad.get('score', '—')}/100) ===")
+    for m in ad.get("motivos", []):
+        print(f"  - {m}")
     print("\n=== RESUMO EXECUTIVO ===\n" + report["resumo_executivo"])
+    if report.get("descartado"):
+        return
+    print("\n=== GAP ANALYSIS (a empresa atende?) ===")
+    icon = {"atende": "✔", "parcial": "~", "nao_atende": "✘", "sem_informacao": "?"}
+    for g in report.get("gap_analysis", []):
+        print(f"  {icon.get(g['status'], '?')} {g['requisito']}" + (f"  → {g['acao']}" if g.get("acao") else ""))
     print("\n=== RISCOS ===")
     for r in report["riscos"]:
         print(f"[{r['severidade'].upper():7}] {r['titulo']}  ({r.get('fundamento_legal') or '-'})")
@@ -69,7 +94,11 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="editalops")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("seed", help="ingere dados de exemplo").set_defaults(fn=_cmd_seed)
+    sub.add_parser("seed", help="ingere dados de exemplo (lei, empresa, edital)").set_defaults(fn=_cmd_seed)
+
+    pf = sub.add_parser("perfil", help="mostra ou carrega o perfil da empresa (YAML)")
+    pf.add_argument("arquivo", nargs="?")
+    pf.set_defaults(fn=_cmd_perfil)
 
     i = sub.add_parser("ingest", help="ingere um arquivo")
     i.add_argument("path")
@@ -82,6 +111,7 @@ def main() -> None:
     a.add_argument("document_id", nargs="?", type=int)
     a.add_argument("--latest", action="store_true")
     a.add_argument("--no-cache", action="store_true")
+    a.add_argument("--force", action="store_true", help="analisa mesmo se a triagem reprovar")
     a.add_argument("--json", help="salva o relatório em arquivo")
     a.set_defaults(fn=_cmd_analyze)
 
