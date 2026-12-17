@@ -100,7 +100,8 @@ Diagramas detalhados (ingestão, sequência do worker, busca híbrida, modelo de
 
 ### Pré-requisitos
 - Docker Desktop (ou Docker Engine + Compose v2.24+)
-- ~10 GB livres (modelos locais) e 8 GB+ de RAM. GPU NVIDIA é opcional.
+- **Modo local (padrão):** ~13 GB livres e 8 GB+ de RAM; GPU NVIDIA opcional.
+- **Modo nuvem:** ~2 GB livres; o LLM e os embeddings vêm de uma API (há opção gratuita). Veja a [Opção 3](#opção-3-pouco-disco-llm-na-nuvem-sem-ollama).
 
 ### Opção 1: Docker Compose (recomendado)
 
@@ -109,8 +110,8 @@ git clone https://github.com/aflauberts/editalops.git
 cd editalops
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
 
-docker compose up -d --build  # 1ª vez baixa ~7 GB de modelos (serviço ollama-pull)
-docker compose logs -f ollama-pull   # acompanhe o download
+docker compose up -d --build  # modo local: 1ª vez baixa ~7 GB de modelos (serviço ollama-pull)
+docker compose logs -f ollama-pull   # acompanhe o download (só no modo local)
 
 docker compose exec api editalops seed            # ingere edital de exemplo + guia da lei
 docker compose exec api editalops analyze --latest
@@ -126,7 +127,7 @@ Com GPU NVIDIA: `make up-gpu`.
 ### Opção 2: Dev Container (VS Code / GitHub Codespaces)
 
 1. Abra a pasta no VS Code com a extensão **Dev Containers** e escolha **"Reopen in Container"**. No GitHub, use **Code → Codespaces → Create codespace**.
-2. O devcontainer sobe Postgres e Ollama, instala o projeto em modo editável e já vem com extensões de Python, Ruff, Mermaid e Postgres.
+2. O devcontainer sobe o Postgres (e o Ollama, se `COMPOSE_PROFILES=local-llm` estiver no `.env`), instala o projeto em modo editável e já vem com extensões de Python, Ruff, Mermaid e Postgres.
 3. No terminal do container:
    ```bash
    editalops seed
@@ -134,16 +135,22 @@ Com GPU NVIDIA: `make up-gpu`.
    make dev-ui     # em outro terminal
    ```
 
-### Opção 3: usar Claude (ou OpenAI) em vez de modelos locais
+### Opção 3: pouco disco, LLM na nuvem (sem Ollama)
 
-No `.env`:
+O Ollama fica no perfil `local-llm` do compose, ativado pela linha `COMPOSE_PROFILES=local-llm` do `.env`. Sem esse perfil, a imagem do Ollama e os modelos **não são baixados** (~11 GB a menos) e a stack ocupa ~2 GB.
+
+No `.env`, comente o bloco **A** e descomente um dos outros. Exemplo com o **Gemini gratuito** (chave em [aistudio.google.com](https://aistudio.google.com)):
 ```env
-MODEL_SMALL=anthropic/claude-haiku-5-5
-MODEL_LARGE=anthropic/claude-sonnet-5-5
-ANTHROPIC_API_KEY=sk-ant-...
-OLLAMA_MODELS=bge-m3        # só o modelo de embeddings continua local
+COMPOSE_PROFILES=
+MODEL_SMALL=gemini/gemini-2.5-flash-lite
+MODEL_LARGE=gemini/gemini-2.5-flash
+EMBEDDING_MODEL=gemini/text-embedding-004
+EMBEDDING_DIM=768
+GEMINI_API_KEY=...
 ```
-Com Anthropic, o prompt caching é ativado automaticamente, e a coluna `cached_tokens` mostra a economia.
+Também há blocos prontos para **Claude** (com embeddings da OpenAI, já que a Anthropic não oferece embeddings) e **OpenAI**. Com Anthropic, o prompt caching é ativado automaticamente, e a coluna `cached_tokens` mostra a economia. Confira os nomes dos modelos na documentação do provider, porque eles mudam com frequência.
+
+> Trocou o modelo de embeddings depois de ingerir? A dimensão do vetor muda: recrie o banco com `docker compose down -v` e rode o `seed` de novo.
 
 > ⏱️ **Desempenho em CPU:** com modelos locais sem GPU, a ingestão com Contextual Retrieval leva alguns minutos e a análise de 5 a 15 min. Para acelerar, use `CONTEXTUAL_RETRIEVAL=false`, a GPU ou um provider em nuvem.
 
@@ -234,7 +241,7 @@ editalops/
 │   ├── rag/                  # chunking, ingestão, busca híbrida, cache semântico, orçamento
 │   └── ui/app.py             # Streamlit
 ├── tests/
-├── docker-compose.yml        # db, ollama, ollama-pull, api, ui, langfuse (perfil)
+├── docker-compose.yml        # db, api, ui · perfis: local-llm (ollama), observability (langfuse)
 ├── Dockerfile
 └── Makefile
 ```

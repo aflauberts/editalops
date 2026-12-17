@@ -2,16 +2,15 @@
   "name": "EditalOps",
   "dockerComposeFile": ["../docker-compose.yml", "docker-compose.devcontainer.yml"],
   "service": "dev",
-  "runServices": ["db", "ollama", "ollama-pull", "dev"],
+  "runServices": ["db", "dev"],
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
   "postCreateCommand": "pip install -e '.[dev,observability]'",
-  "forwardPorts": [8000, 8501, "db:5432", "ollama:11434"],
+  "forwardPorts": [8000, 8501, "db:5432"],
   "portsAttributes": {
     "8000": { "label": "API (FastAPI)" },
     "8501": { "label": "UI (Streamlit)", "onAutoForward": "openBrowser" },
-    "db:5432": { "label": "Postgres + pgvector" },
-    "ollama:11434": { "label": "Ollama" }
+    "db:5432": { "label": "Postgres + pgvector" }
   },
   "customizations": {
     "vscode": {

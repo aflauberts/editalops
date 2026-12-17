@@ -13,8 +13,9 @@ x-app: &app
   depends_on:
     db:
       condition: service_healthy
-    ollama-pull:
+    ollama-pull:                       # só existe com o perfil local-llm
       condition: service_completed_successfully
+      required: false
   restart: unless-stopped
 
 services:
@@ -34,8 +35,11 @@ services:
       timeout: 3s
       retries: 20
 
+  # ---- LLM local (opcional): ativado por COMPOSE_PROFILES=local-llm no .env ----
+  # Sem esse perfil, nada do Ollama é baixado (~11 GB a menos) e o LLM vem da nuvem.
   ollama:
     image: ollama/ollama:latest
+    profiles: ["local-llm"]
     ports: ["${OLLAMA_HOST_PORT:-11434}:11434"]
     environment:
       OLLAMA_NUM_PARALLEL: "4"        # workers do Map-Reduce rodam em paralelo
@@ -51,6 +55,7 @@ services:
   # Serviço one-shot: baixa os modelos listados em OLLAMA_MODELS e termina.
   ollama-pull:
     image: ollama/ollama:latest
+    profiles: ["local-llm"]
     environment:
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5:3b qwen2.5:7b bge-m3}

@@ -19,3 +19,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      ollama-pull:                     # só com COMPOSE_PROFILES=local-llm
+        condition: service_completed_successfully
+        required: false
